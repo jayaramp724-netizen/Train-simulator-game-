@@ -542,3 +542,114 @@ addEventListener('touchmove',e=>{
   const x=e.touches[0].clientX;walkYaw-=(x-dragX)*0.006;dragX=x;
 },{passive:true});
 addEventListener('touchend',()=>{dragX=null;keys.w=false});
+// ======== STATION LOGIC ========
+function currentTargetZ(){
+  const s=stationZ.find(o=>o.i===nextIdx);
+  return s?Math.abs(s.z):null;
+}
+function updateStations(dt){
+  const tz=currentTargetZ();
+  if(tz===null)return;
+  const stopPos=tz-8;
+  const dist=stopPos-S.pos;
+  $('nname').textContent=ROUTE[nextIdx].n;
+  $('ndist').textContent=(dist>0?(dist/1000).toFixed(2)+' km':'');
+  if(!halting&&!S.announced&&dist<1500&&dist>0){S.announced=true;announceNext()}
+  if(!halting&&S.v<0.4&&Math.abs(dist)<40&&throttle===0){
+    halting=true;haltT=25;S.v=0;signalPassedRed=false;
+    $('atn').textContent=ROUTE[nextIdx].n;
+    const err=Math.abs(Math.round(dist));
+    speak('Welcome to '+ROUTE[nextIdx].n+'. Please mind the gap.');
+    showMsg('Arrived at '+ROUTE[nextIdx].n+'. Stop accuracy: '+err+' m off the mark');
+  }
+  if(halting){
+    haltT-=dt;
+    $('halt').textContent=Math.max(0,Math.ceil(haltT))+'s';
+    if(haltT<=0){
+      halting=false;S.announced=false;$('halt').textContent='-';$('atn').textContent='-';
+      if(nextIdx===toI){showMsg('Journey complete');speak('Journey complete. Thank you for travelling.');return}
+      nextIdx+=dir;
+      showMsg('Departing. Next: '+ROUTE[nextIdx].n);
+      speak('Control to driver. Cleared to take throttle on signal. Over.');
+      if(walkMode)setWalk(false);
+    }
+  }
+}
+
+// ======== UI CONTROLS ========
+let uiBound=false;
+function bindUI(){
+  if(uiBound)return;
+  uiBound=true;
+  $('thr').oninput=e=>{throttle=+e.target.value;$('thv').textContent=throttle};
+  $('brk').oninput=e=>{brake=+e.target.value};
+  $('rev').oninput=e=>{reverser=+e.target.value};
+  $('horn').onclick=()=>playHorn();
+  $('cam').onclick=()=>{camMode=(camMode+1)%3;showMsg('Camera: '+CAMN[camMode])};
+  $('lightb').onclick=()=>{
+    lightsOn=!lightsOn;$('lightb').classList.toggle('on',lightsOn);
+    if(train&&train.userData.spot)train.userData.spot.visible=lightsOn;
+    $('alight').textContent='Train lights '+(lightsOn?'ON':'OFF');
+  };
+  $('walk').onclick=()=>setWalk(!walkMode);
+  $('ann').onclick=()=>announceNext();
+  $('mute').onclick=()=>{
+    muted=!muted;$('mute').classList.toggle('on',muted);$('mute').textContent=muted?'MUTED':'SOUND';
+    if(muted&&window.speechSynthesis)speechSynthesis.cancel();
+  };
+}
+
+// ======== MAIN LOOP ========
+let lastT=0;
+function loop(t){
+  requestAnimationFrame(loop);
+  if(!started)return;
+  const dt=Math.min(0.1,(t-lastT)/1000||0.016);lastT=t;
+  clockS+=dt;
+  updatePhysics(dt);
+  updateStations(dt);
+  updateSignals();
+  updateOpposite(dt);
+  updateWalk(dt);
+  animatePeople(t);
+  train.position.z=-S.pos;
+  sunL.position.set(80,120,-S.pos+40);sunL.target.position.set(0,0,-S.pos);
+  updateCamera();
+  updateSound(dt);
+  const kmh=Math.round(S.v*3.6);
+  $('spd').textContent=kmh;$('lim').textContent=LIMIT;
+  $('dst').textContent=(S.pos/1000).toFixed(1);
+  const h=Math.floor(clockS/3600),m=Math.floor(clockS%3600/60),s=Math.floor(clockS%60);
+  $('clk').textContent=[h,m,s].map(x=>String(x).padStart(2,'0')).join(':');
+  $('gspdv').textContent=kmh;
+  drawGauge('gspd',kmh,130);
+  const amps=Math.round(throttle/8*900*(reverser===2?1:0));
+  $('gampv').textContent=amps+' A';drawGauge('gamp',amps,900);
+  const total=Math.abs(endKm-startKm)*1000;
+  $('stripf').style.width=(total>0?S.pos/total*100:0)+'%';
+  renderer.render(scene,camera);
+}
+
+// ======== START ========
+$('go').onclick=()=>{
+  fromI=+$('from').value;toI=+$('to').value;
+  if(fromI===toI){alert('Choose two different stations');return}
+  dir=toI>fromI?1:-1;
+  startKm=ROUTE[fromI].km;endKm=ROUTE[toI].km;
+  quality=$('qual').value;tod=$('tod').value;
+  nextIdx=fromI+dir;
+  S={v:0,pos:0,announced:false};
+  throttle=0;brake=0;brakeEff=0;reverser=1;halting=false;clockS=0;signalPassedRed=false;
+  $('thr').value=0;$('brk').value=0;$('rev').value=1;$('thv').textContent='0';
+  $('start').style.display='none';
+  buildWorld();
+  bindUI();
+  initAudio();
+  started=true;
+  showMsg('Set reverser to forward and open the throttle');
+  speak('Welcome aboard '+$('tnum').value);
+};
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
