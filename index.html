@@ -1,0 +1,389 @@
+// ======== TRAIN BUILDING ========
+function addWheels(g,len,n){
+  const wm=mat(0x222222,0.8,0.4);
+  for(let k=0;k<n;k++){
+    const zz=-len/2+len*(k+0.5)/n;
+    [-0.72,0.72].forEach(x=>{
+      const w=new THREE.Mesh(new THREE.CylinderGeometry(0.46,0.46,0.12,12),wm);
+      w.rotation.z=Math.PI/2;w.position.set(x,0.7,zz);g.add(w);
+    });
+  }
+}
+function makeWindows(g,len,col){
+  const n=Math.floor(len/2.4);
+  for(let k=0;k<n;k++){
+    const z=-len/2+1.4+k*2.4;
+    [-1.46,1.46].forEach(x=>box(0.05,0.9,1.3,col||0x9fd4ff,x,2.6,z,g,0.1,0.2));
+  }
+}
+function makeCoach(color,style,len){
+  const g=new THREE.Group();
+  len=len||22;
+  let body=color;
+  if(style==='icf')body=0x2f7d4a;
+  else if(style==='normal')body=0x1c4f8a;
+  else if(style==='dd')body=0x1c4f8a;
+  const h=style==='dd'?4.4:3.6;
+  box(2.9,h,len,body,0,0.8+h/2,0,g,0.2,0.6);
+  if(style==='icf')box(2.92,0.5,len,0xf3e6b8,0,2.0,0,g);
+  box(2.6,0.2,len-1,0x999999,0,0.8+h+0.1,0,g);
+  makeWindows(g,len-2);
+  if(style==='dd')[-1.46,1.46].forEach(x=>{for(let k=0;k<Math.floor((len-2)/2.4);k++)box(0.05,0.8,1.3,0x9fd4ff,x,4.5,-len/2+2.4+k*2.4,g,0.1,0.2)});
+  box(2.2,0.3,len+0.6,0x333333,0,0.7,0,g);
+  addWheels(g,len-4,2);
+  return g;
+}
+function makeLoco(color){
+  const g=new THREE.Group();
+  const len=20;
+  box(3.0,3.8,len,color,0,2.7,0,g,0.3,0.5);
+  box(3.02,0.5,len,0xffc107,0,1.4,0,g);
+  box(2.6,0.15,len-2,0x999999,0,4.7,0,g);
+  // cab windows front
+  box(2.2,1.0,0.1,0x9fd4ff,0,3.7,-len/2-0.02,g,0.1,0.2);
+  box(2.2,1.0,0.1,0x9fd4ff,0,3.7,len/2+0.02,g,0.1,0.2);
+  // pantograph
+  box(0.1,1.8,0.1,0x444444,0,5.6,2,g);
+  box(2.0,0.08,0.1,0x444444,0,6.5,2,g);
+  // headlights
+  const hl=new THREE.Mesh(new THREE.SphereGeometry(0.22,8,8),new THREE.MeshBasicMaterial({color:0xfff6c0}));
+  hl.position.set(0,1.9,-len/2-0.1);hl.name='headlight';g.add(hl);
+  box(2.2,0.3,len+0.6,0x333333,0,0.7,0,g);
+  addWheels(g,len-4,3);
+  return g;
+}
+function makeUnit(color,pointed,len){
+  const g=new THREE.Group();
+  len=len||22;
+  box(2.95,3.7,len,color,0,2.65,0,g,0.4,0.4);
+  box(2.97,0.4,len,0xffffff,0,1.5,0,g);
+  box(2.6,0.15,len-1,0xaaaaaa,0,4.6,0,g);
+  makeWindows(g,len-2);
+  if(pointed){
+    const nose=new THREE.Mesh(new THREE.CylinderGeometry(0.4,1.5,4,4),mat(color,0.4,0.4));
+    nose.rotation.x=-Math.PI/2;nose.rotation.z=Math.PI/4;nose.position.set(0,2.4,-len/2-1.8);nose.scale.set(1,1,0.9);g.add(nose);
+    box(2.0,0.8,0.1,0x111111,0,3.2,-len/2-3.6,g,0.1,0.2);
+    const hl=new THREE.Mesh(new THREE.SphereGeometry(0.2,8,8),new THREE.MeshBasicMaterial({color:0xfff6c0}));
+    hl.position.set(0,1.8,-len/2-3.7);hl.name='headlight';g.add(hl);
+  }
+  box(2.2,0.3,len+0.6,0x333333,0,0.7,0,g);
+  addWheels(g,len-4,2);
+  return g;
+}
+let trainCars=[];
+function makeTrain(){
+  const G=new THREE.Group();
+  const type=$('ttype').value,style=$('cstyle').value,n=parseInt($('nc').value),col=new THREE.Color($('ccol').value).getHex();
+  trainCars=[];
+  let z=0;
+  const cl=22;
+  if(type==='wap7'){
+    const lo=makeLoco(col);lo.position.z=-10;G.add(lo);trainCars.push(lo);z=-20-0.6;
+    for(let i=0;i<n;i++){const c=makeCoach(col,style,cl);c.position.z=z-cl/2;z-=cl+0.6;G.add(c);trainCars.push(c)}
+  }else{
+    const vbCol=type==='vb'?0xf4f4f4:col;
+    for(let i=0;i<n;i++){
+      const c=makeUnit(vbCol,i===0,cl);
+      if(type==='vb'){box(2.97,0.5,cl,0xff8a00,0,2.1,0,c)}
+      c.position.z=z-cl/2+(i===0?0:0);z-=cl+0.4;G.add(c);trainCars.push(c);
+    }
+  }
+  // train length for stopping at stations
+  G.userData.length=Math.abs(z);
+  // cab lights for night
+  const cabL=new THREE.SpotLight(0xfff2c0,tod==='night'?2.2:1.0,260,0.45,0.5,1);
+  cabL.position.set(0,2.5,-1);cabL.target.position.set(0,0,-80);G.add(cabL);G.add(cabL.target);
+  G.userData.spot=cabL;
+  $('tname').textContent=$('tnum').value;
+  return G;
+}
+
+// ======== OPPOSITE TRAIN ========
+function spawnOpposite(){
+  oppTrains.length=0;
+  const L=Math.abs(endKm-startKm)*1000;
+  const count=Math.max(1,Math.floor(L/20000));
+  for(let k=0;k<count;k++){
+    const G=new THREE.Group();
+    const col=[0x8a1c1c,0x1c4f8a,0x2f7d4a][k%3];
+    const lo=makeLoco(col);lo.position.z=-10;G.add(lo);
+    let z=-20.6;
+    const n=8+(k%4)*2;
+    for(let i=0;i<n;i++){const c=makeCoach(col,k%2?'icf':'normal',22);c.position.z=z-11;z-=22.6;G.add(c)}
+    // opposite train runs toward the player: rotate 180 deg so loco faces +z
+    G.rotation.y=Math.PI;
+    G.position.x=-5;
+    G.userData={len:Math.abs(z),speed:(28+Math.random()*10),z:-(2000+k*L/count)};
+    G.position.z=G.userData.z;
+    scene.add(G);oppTrains.push(G);
+  }
+}
+function updateOpposite(dt){
+  oppTrains.forEach(G=>{
+    const u=G.userData;
+    u.z+=u.speed*dt;
+    // loop it round once it passes behind the player area
+    if(u.z>600+u.len){u.z=-(Math.abs(endKm-startKm)*1000)-600}
+    G.position.z=u.z;
+  });
+}
+
+// ======== PHYSICS ========
+// player moves toward -z. S.pos is distance run in metres from the start station.
+const ACC_MAX=0.9,BRAKE_MAX=1.2,DRAG=0.012;
+function speedLimitAt(pos){
+  // slow zone near stations
+  let lim=110;
+  stationZ.forEach(s=>{const d=Math.abs(pos-Math.abs(s.z));if(d<800)lim=Math.min(lim,Math.max(30,30+d/800*80))});
+  return lim;
+}
+function updatePhysics(dt){
+  const lim=speedLimitAt(S.pos);LIMIT=Math.round(lim);
+  let a=0;
+  if(reverser===2&&!halting){a+=throttle/8*ACC_MAX*(1-S.v/MAXV)}
+  a-=brake/100*BRAKE_MAX;
+  a-=DRAG*S.v/10;
+  if(halting){a=-BRAKE_MAX*2}
+  S.v=Math.max(0,S.v+a*dt);
+  // over speed auto brake
+  if(S.v*3.6>lim+8){S.v=Math.max(0,S.v-0.6*dt)}
+  S.pos+=S.v*dt;
+  const total=Math.abs(endKm-startKm)*1000;
+  if(S.pos>=total){S.pos=total;S.v=0}
+}
+    // ======== SOUND ========
+let AC=null,engGain=null,engOsc=null,engOsc2=null,rumbleGain=null;
+function initAudio(){
+  if(AC)return;
+  try{
+    AC=new (window.AudioContext||window.webkitAudioContext)();
+    engGain=AC.createGain();engGain.gain.value=0;engGain.connect(AC.destination);
+    engOsc=AC.createOscillator();engOsc.type='sawtooth';engOsc.frequency.value=40;engOsc.connect(engGain);engOsc.start();
+    engOsc2=AC.createOscillator();engOsc2.type='square';engOsc2.frequency.value=20;engOsc2.connect(engGain);engOsc2.start();
+    const buf=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),d=buf.getChannelData(0);
+    for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+    const ns=AC.createBufferSource();ns.buffer=buf;ns.loop=true;
+    const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=300;
+    rumbleGain=AC.createGain();rumbleGain.gain.value=0;
+    ns.connect(lp);lp.connect(rumbleGain);rumbleGain.connect(AC.destination);ns.start();
+  }catch(e){AC=null}
+}
+function updateSound(){
+  if(!AC)return;
+  const v=S.v;
+  const vol=muted?0:1;
+  engGain.gain.value=vol*(0.04+throttle/8*0.06);
+  engOsc.frequency.value=38+throttle*6+v*0.8;
+  engOsc2.frequency.value=19+throttle*3+v*0.4;
+  rumbleGain.gain.value=vol*Math.min(0.25,v/MAXV*0.25);
+}
+function playHorn(){
+  if(!AC||muted)return;
+  const o=AC.createOscillator(),o2=AC.createOscillator(),g=AC.createGain();
+  o.type='sawtooth';o.frequency.value=392;o2.type='sawtooth';o2.frequency.value=494;
+  g.gain.setValueAtTime(0.0001,AC.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.18,AC.currentTime+0.05);
+  g.gain.exponentialRampToValueAtTime(0.0001,AC.currentTime+1.6);
+  o.connect(g);o2.connect(g);g.connect(AC.destination);
+  o.start();o2.start();o.stop(AC.currentTime+1.7);o2.stop(AC.currentTime+1.7);
+}
+function playChime(){
+  if(!AC||muted)return;
+  [660,880,660].forEach((f,i)=>{
+    const o=AC.createOscillator(),g=AC.createGain();
+    o.type='sine';o.frequency.value=f;
+    const t=AC.currentTime+i*0.35;
+    g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.2,t+0.05);g.gain.exponentialRampToValueAtTime(0.0001,t+0.33);
+    o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+0.35);
+  });
+}
+
+// ======== ANNOUNCEMENTS ========
+function showMsg(t,ms){
+  const m=$('msg');m.textContent=t;m.style.display='block';
+  clearTimeout(showMsg.h);showMsg.h=setTimeout(()=>{m.style.display='none'},ms||3500);
+}
+function speak(t){
+  $('radio').textContent='Radio: '+t;
+  if(muted)return;
+  try{
+    if(window.speechSynthesis){
+      speechSynthesis.cancel();
+      const u=new SpeechSynthesisUtterance(t);u.lang='en-IN';u.rate=0.95;
+      speechSynthesis.speak(u);
+    }
+  }catch(e){}
+}
+function announceNext(){
+  const nx=ROUTE[nextIdx];
+  if(!nx){speak('This train terminates at the next station');return}
+  speak('Attention please. '+$('tnum').value+' will arrive at '+nx.n+' shortly.');
+  playChime();
+}
+      // ======== GAUGES ========
+function drawGauge(id,val,max,label){
+  const c=$(id),g=c.getContext('2d'),w=c.width,cx=w/2,cy=w/2,r=w/2-14;
+  g.clearRect(0,0,w,w);
+  g.lineWidth=10;g.strokeStyle='#2a2f36';g.beginPath();g.arc(cx,cy,r,0.75*Math.PI,2.25*Math.PI);g.stroke();
+  const f=Math.min(1,val/max);
+  g.strokeStyle=f>0.85?'#ff5252':'#7bd23a';g.beginPath();g.arc(cx,cy,r,0.75*Math.PI,(0.75+1.5*f)*Math.PI);g.stroke();
+  g.fillStyle='#9fe';g.font='bold 20px monospace';g.textAlign='center';g.fillText(label||'',cx,cy-20);
+}
+
+// ======== CAMERA ========
+const CAMN=['Cab','Chase','Side'];
+function updateCamera(){
+  const z=-S.pos;
+  if(walkMode){
+    camera.position.set(walkPos.x,2.6,z+walkPos.z);
+    camera.rotation.set(0,walkYaw,0);
+    return;
+  }
+  if(camMode===0){
+    camera.position.set(0.5,4.2,z-1);
+    camera.rotation.set(-0.04,0,0);
+  }else if(camMode===1){
+    camera.position.set(6,8,z+22);
+    camera.lookAt(0,2.5,z-10);
+  }else{
+    camera.position.set(12,3.5,z-30);
+    camera.lookAt(0,2.5,z-40);
+  }
+}
+
+// ======== WALK MODE ========
+function setWalk(on){
+  if(on&&S.v>0.3){showMsg('Stop the train first');return}
+  if(on&&!halting&&S.v>0.3){return}
+  walkMode=on;
+  $('walk').classList.toggle('on',on);
+  train.visible=true;
+  if(on){walkPos={x:3.8,z:-6};walkYaw=0;showMsg('Walk mode: drag screen to look, joystick keys W A S D if keyboard')}
+}
+function updateWalk(dt){
+  if(!walkMode)return;
+  const sp=3.2;
+  const fx=Math.sin(walkYaw),fz=-Math.cos(walkYaw);
+  let mx=0,mz=0;
+  if(keys.w||keys.ArrowUp){mx+=fx;mz+=fz}
+  if(keys.s||keys.ArrowDown){mx-=fx;mz-=fz}
+  if(keys.a||keys.ArrowLeft){mx-=fz*-1;mz-=fx}
+  if(keys.d||keys.ArrowRight){mx+=fz*-1;mz+=fx}
+  walkPos.x=Math.max(-12,Math.min(8,walkPos.x+mx*sp*dt));
+  walkPos.z+=mz*sp*dt;
+}
+addEventListener('keydown',e=>{keys[e.key]=true;keys[e.key.toLowerCase()]=true});
+addEventListener('keyup',e=>{keys[e.key]=false;keys[e.key.toLowerCase()]=false});
+// touch: drag to look, two finger or hold lower half to walk forward
+let dragX=null,touchWalk=false;
+addEventListener('touchstart',e=>{
+  if(!walkMode||e.target.closest('#dash'))return;
+  dragX=e.touches[0].clientX;
+  touchWalk=e.touches.length>1||e.touches[0].clientY>innerHeight*0.55;
+  keys.w=touchWalk;
+},{passive:true});
+addEventListener('touchmove',e=>{
+  if(!walkMode||dragX===null)return;
+  const x=e.touches[0].clientX;walkYaw-=(x-dragX)*0.006;dragX=x;
+},{passive:true});
+addEventListener('touchend',()=>{dragX=null;keys.w=false});
+
+// ======== STATION LOGIC ========
+function currentTargetZ(){
+  const s=stationZ.find(o=>o.i===nextIdx);
+  return s?Math.abs(s.z):null;
+}
+function updateStations(dt){
+  const tz=currentTargetZ();
+  if(tz===null)return;
+  const stopPos=tz-(train.userData.length?8:8);
+  const dist=stopPos-S.pos;
+  $('nname').textContent=ROUTE[nextIdx].n;
+  $('ndist').textContent=(dist>0?(dist/1000).toFixed(2)+' km':'');
+  if(!halting&&!S.announced&&dist<1500&&dist>0){S.announced=true;announceNext()}
+  if(!halting&&S.v<0.4&&Math.abs(dist)<40&&throttle===0){
+    halting=true;haltT=25;S.v=0;
+    $('atn').textContent=ROUTE[nextIdx].n;
+    speak('Welcome to '+ROUTE[nextIdx].n+'. Please mind the gap.');
+    showMsg('Arrived at '+ROUTE[nextIdx].n);
+  }
+  if(halting){
+    haltT-=dt;
+    $('halt').textContent=Math.max(0,Math.ceil(haltT))+'s';
+    if(haltT<=0){
+      halting=false;S.announced=false;$('halt').textContent='-';$('atn').textContent='-';
+      if(nextIdx===toI){showMsg('Journey complete');speak('Journey complete. Thank you for travelling.');return}
+      nextIdx+=dir;
+      showMsg('Departing. Next: '+ROUTE[nextIdx].n);
+      if(walkMode)setWalk(false);
+    }
+  }
+}
+
+// ======== UI CONTROLS ========
+function bindUI(){
+  $('thr').oninput=e=>{throttle=+e.target.value;$('thv').textContent=throttle};
+  $('brk').oninput=e=>{brake=+e.target.value};
+  $('rev').oninput=e=>{reverser=+e.target.value};
+  $('horn').onclick=()=>playHorn();
+  $('cam').onclick=()=>{camMode=(camMode+1)%3;showMsg('Camera: '+CAMN[camMode])};
+  $('lightb').onclick=e=>{
+    lightsOn=!lightsOn;e.target.classList.toggle('on',lightsOn);
+    if(train.userData.spot)train.userData.spot.visible=lightsOn;
+    $('alight').textContent='Train lights '+(lightsOn?'ON':'OFF');
+  };
+  $('walk').onclick=()=>setWalk(!walkMode);
+  $('ann').onclick=()=>announceNext();
+  $('mute').onclick=e=>{muted=!muted;e.target.classList.toggle('on',muted);e.target.textContent=muted?'MUTED':'SOUND';if(muted&&window.speechSynthesis)speechSynthesis.cancel()};
+}
+
+// ======== MAIN LOOP ========
+let lastT=0;
+function loop(t){
+  requestAnimationFrame(loop);
+  if(!started)return;
+  const dt=Math.min(0.1,(t-lastT)/1000||0.016);lastT=t;
+  clockS+=dt;
+  updatePhysics(dt);
+  updateStations(dt);
+  updateOpposite(dt);
+  updateWalk(dt);
+  animatePeople(t);
+  train.position.z=-S.pos;
+  sunL.position.set(80,120,-S.pos+40);sunL.target.position.set(0,0,-S.pos);
+  updateCamera();
+  updateSound();
+  const kmh=Math.round(S.v*3.6);
+  $('spd').textContent=kmh;$('lim').textContent=LIMIT;
+  $('dst').textContent=(S.pos/1000).toFixed(1);
+  const h=Math.floor(clockS/3600),m=Math.floor(clockS%3600/60),s=Math.floor(clockS%60);
+  $('clk').textContent=[h,m,s].map(x=>String(x).padStart(2,'0')).join(':');
+  $('gspdv').textContent=kmh;
+  drawGauge('gspd',kmh,130,'');
+  const amps=Math.round(throttle/8*900*(reverser===2?1:0));
+  $('gampv').textContent=amps+' A';drawGauge('gamp',amps,900,'');
+  const total=Math.abs(endKm-startKm)*1000;
+  $('stripf').style.width=(total>0?S.pos/total*100:0)+'%';
+  renderer.render(scene,camera);
+}
+
+// ======== START ========
+$('go').onclick=()=>{
+  fromI=+$('from').value;toI=+$('to').value;
+  if(fromI===toI){alert('Choose two different stations');return}
+  dir=toI>fromI?1:-1;
+  startKm=ROUTE[fromI].km;endKm=ROUTE[toI].km;
+  quality=$('qual').value;tod=$('tod').value;
+  nextIdx=fromI+dir;
+  S={v:0,pos:0,announced:false};
+  throttle=0;brake=0;reverser=1;halting=false;clockS=0;
+  $('thr').value=0;$('brk').value=0;$('rev').value=1;$('thv').textContent='0';
+  $('start').style.display='none';
+  buildWorld();
+  bindUI();
+  initAudio();
+  started=true;
+  showMsg('Set reverser to forward and open the throttle');
+  speak('Welcome aboard '+$('tnum').value);
+};
+requestAnimationFrame(loop);
